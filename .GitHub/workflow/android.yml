@@ -1,0 +1,54 @@
+name: Build Android APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join and unzip the project
+        run: |
+          cat hotel_part_* > project.zip
+          unzip -q project.zip
+          ls hotel_rush
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android SDK parts
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+      - name: Install Godot 4.3 and Android templates
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -sL -o godot.zip $B/Godot_v4.3-stable_linux.x86_64.zip
+          curl -sL -o tpl.zip $B/Godot_v4.3-stable_export_templates.tpz
+          unzip -q godot.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot && chmod +x godot
+          unzip -q tpl.zip "templates/android*" "templates/version.txt"
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - name: Point Godot at the SDK and make the signing key
+        run: |
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.3.tres editor_settings-4.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/$f
+          done
+          keytool -genkeypair -keystore $RUNNER_TEMP/hotelrush.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Hotel Rush,O=Shangeeth,C=LK"
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/hotelrush.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          ./godot --headless --path hotel_rush --import || true
+          mkdir -p out
+          ./godot --headless --path hotel_rush --export-release Android "$GITHUB_WORKSPACE/out/HotelRush.apk"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HotelRush-apk
+          path: out/HotelRush.apk

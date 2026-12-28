@@ -50,6 +50,8 @@ jobs:
           EOF
           done
           sed -i "s|^package/signed=true|package/signed=true\nkeystore/debug=\"$KS\"\nkeystore/debug_user=\"androiddebugkey\"\nkeystore/debug_password=\"android\"\nkeystore/release=\"$KS\"\nkeystore/release_user=\"androiddebugkey\"\nkeystore/release_password=\"android\"|" hotel_rush/export_presets.cfg
+          sed -i 's|^\[rendering\]|[rendering]\n\ntextures/vram_compression/import_etc2_astc=true|' hotel_rush/project.godot
+          grep -n -A4 "^\[rendering\]" hotel_rush/project.godot
           sed -n 1,50p hotel_rush/export_presets.cfg
           cat ~/.config/godot/editor_settings-4.3.tres
           ls "$ANDROID_HOME" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
